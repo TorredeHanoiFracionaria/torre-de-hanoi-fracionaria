@@ -1,0 +1,15 @@
+{
+  "name": "Torre de Hanói Fracionária",
+  "short_name": "Hanói",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#4361ee",
+  "icons": [
+    {
+      "src": "icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

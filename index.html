@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Torre de Hanói Fracionária</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4361ee; --accent: #f72585; --success: #06d6a0; --warning: #ffd166;
+            --bg: #121212; --card: #1e1e1e; --text: #eee;
+            --h1: #4361ee; --h2: #06d6a0; --h3: #ffd166;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+        body { 
+            font-family: "Nunito", sans-serif; background: var(--bg); color: var(--text);
+            margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+            /* Evita que a tela puxe/atualize ao arrastar no celular */
+            overscroll-behavior-y: contain; 
+        }
+
+        /* --- TELA INICIAL --- */
+        .screen {
+            position: fixed; inset: 0; background: var(--bg);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 2000; padding: 20px; text-align: center; transition: 0.5s;
+        }
+        .screen.hidden { opacity: 0; pointer-events: none; transform: translateY(-20px); }
+
+        #startScreen { 
+            background-image: linear-gradient(rgba(18,18,18,0.85), rgba(18,18,18,0.95)), url('WhatsApp Image 2026-03-30 at 11.30.10.jpeg');
+            background-size: cover; background-position: center;
+        }
+
+        .logo { font-family: 'Fredoka One', cursive; font-size: 2.5rem; color: var(--primary); margin-bottom: 5px; text-shadow: 0 4px 10px rgba(67,97,238,0.5); }
+        .pibid-tag { font-size: 0.9rem; font-weight: 800; color: var(--success); margin-bottom: 20px; letter-spacing: 1px; text-transform: uppercase;}
+        
+        .tutorial-box {
+            background: var(--card); border-radius: 15px; padding: 15px; max-width: 400px;
+            margin-bottom: 25px; border: 1px solid #333; font-size: 0.85rem; line-height: 1.4;
+        }
+        .tutorial-box h3 { color: var(--warning); margin-top: 0; font-family: 'Fredoka One'; font-size: 1.1rem; }
+
+        .difficulty-container { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px; }
+        .btn-menu {
+            font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 1rem;
+            padding: 15px; border-radius: 12px; border: none; cursor: pointer; color: #fff;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.3); transition: 0.1s;
+        }
+        .btn-menu:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+        .btn-easy { background: var(--success); }
+        .btn-medium { background: var(--warning); color: #333; }
+        .btn-hard { background: var(--accent); }
+
+        /* --- UI DE JOGO --- */
+        .app-bar { padding: 10px 15px; background: var(--card); border-bottom: 2px solid #333; display: flex; justify-content: space-between; align-items: center; }
+        .bar-group { display: flex; align-items: center; gap: 8px; }
+        .btn-exit { background: #333; color: #eee; border: none; padding: 6px 12px; border-radius: 8px; font-weight: 900; font-size: 0.75rem; cursor: pointer; }
+        .app-bar h1 { font-family: 'Fredoka One'; font-size: 1rem; margin: 0; color: var(--primary); }
+        .score-badge { font-size: 0.75rem; background: #2a2a2a; padding: 4px 10px; border-radius: 20px; font-weight: 900; }
+
+        /* --- MUNDO DO JOGO --- */
+        .game-world { 
+            flex: 1; display: flex; align-items: flex-end; justify-content: space-around; 
+            padding: 20px 5px 80px; gap: 10px;
+            touch-action: none; /* Bloqueia o scroll do dedo para arrastar fluido */
+        }
+        .tower-zone { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: relative; border-radius: 10px; }
+
+        .tower-name { font-family: 'Fredoka One', cursive; font-size: 1.5rem; position: absolute; top: 0; z-index: 10; }
+
+        .pole { width: 12px; height: 75%; background: #333; border-radius: 10px; position: absolute; bottom: 0; z-index: 1; border: 2px solid; }
+        .disk-stack { position: absolute; bottom: 0; width: 90%; height: 75%; display: flex; flex-direction: column-reverse; align-items: center; z-index: 5; gap: 1px;}
+        
+        .disk { 
+            width: 100%; border-radius: 6px; border: 2px solid rgba(0,0,0,0.4); 
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.2); 
+        }
+        
+        /* Disco que está sendo arrastado */
+        .disk.dragging {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none; /* Ignora o dedo para podermos detectar em qual haste ele foi solto */
+            box-shadow: 0 15px 25px rgba(0,0,0,0.5);
+            transform: scale(1.1);
+            transition: none; /* Desliga a animação para seguir o dedo perfeitamente */
+            opacity: 0.95;
+        }
+
+        .tower-info { position: absolute; bottom: -50px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .fraction-pill { padding: 4px 10px; background: var(--card); border-radius: 50px; font-weight: 900; border: 2px solid; font-size: 1.1rem; }
+
+        /* --- MODAIS --- */
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 3000; padding: 20px; text-align: center; }
+        .btn-action { background: var(--success); color: #fff; border: none; padding: 15px 30px; border-radius: 12px; font-weight: 900; font-size: 1rem; margin-top: 20px; cursor: pointer; box-shadow: 0 5px 0 #048a68;}
+    </style>
+</head>
+<body>
+
+<div class="screen" id="startScreen">
+    <div class="logo">Torre de Hanói Fracionária</div>
+    <div class="pibid-tag">PIBID - Computação & Pedagogia</div>
+    
+    <div class="tutorial-box">
+        <h3>Como Jogar</h3>
+        <p>Organize os discos por cor nas hastes certas:</p>
+        <p>A. <span style="color:var(--h1)">Azul</span> | B. <span style="color:var(--h2)">Verde</span> | C. <span style="color:var(--h3)">Amarelo</span></p>
+        <p><strong>Arraste</strong> o disco de uma haste e solte em outra.</p>
+    </div>
+    
+    <div class="difficulty-container">
+        <button class="btn-menu btn-easy" id="btn-easy" onclick="startNewGame('easy')">FÁCIL</button>
+        <button class="btn-menu btn-medium" id="btn-medium" onclick="startNewGame('medium')">MÉDIO</button>
+        <button class="btn-menu btn-hard" id="btn-hard" onclick="startNewGame('hard')">DIFÍCIL (Reinicia TUDO!)</button>
+    </div>
+</div>
+
+<div class="app-bar">
+    <div class="bar-group">
+        <button class="btn-exit" onclick="exitToMenu()">Sair</button>
+        <h1 id="lvlTag">Fase /3</h1>
+    </div>
+    <div class="bar-group">
+        <div class="score-badge">Mov: <span id="moves">0</span></div>
+        <div class="score-badge" id="limitBox" style="display:none; color:var(--accent);">Lim: <span id="limit">0</span></div>
+    </div>
+</div>
+
+<main class="game-world" id="stage"></main>
+
+<div class="modal" id="gameModal">
+    <h2 id="modalTitle" style="font-family:'Fredoka One'; font-size: 2.2rem; margin: 0 0 10px;"></h2>
+    <p id="modalMsg" style="margin: 0 0 20px; font-size: 1.1rem; opacity: 0.9;"></p>
+    <div id="modalActions"></div>
+</div>
+
+<script>
+    let gameState = {
+        denom: 3,
+        currentStartNum: 1,
+        moves: 0,
+        towers: [[], [], []],
+        difficulty: 'easy',
+        moveLimit: 0,
+        rodadaWin: false
+    };
+
+    // Controle do Drag & Drop
+    let drag = {
+        element: null,
+        sourceTowerIdx: null,
+        offsetX: 0,
+        offsetY: 0
+    };
+
+    const colors = ['#4361ee', '#06d6a0', '#ffd166'];
+    const towerLetters = ['A', 'B', 'C'];
+
+    window.onload = checkExistingProgress;
+
+    function checkExistingProgress() {
+        const savedEasy = localStorage.getItem('hanoi_pibid_progress_easy');
+        const savedMedium = localStorage.getItem('hanoi_pibid_progress_medium');
+
+        if (savedEasy) document.getElementById('btn-easy').innerText = "FÁCIL (Continuar Progresso)";
+        else document.getElementById('btn-easy').innerText = "FÁCIL (Livre)";
+
+        if (savedMedium) document.getElementById('btn-medium').innerText = "MÉDIO (Continuar Progresso)";
+        else document.getElementById('btn-medium').innerText = "MÉDIO (Reinicia fase)";
+    }
+
+    function saveProgress() {
+        if (gameState.difficulty !== 'hard') {
+            const data = {
+                denom: gameState.denom,
+                currentStartNum: gameState.currentStartNum,
+                difficulty: gameState.difficulty
+            };
+            localStorage.setItem('hanoi_pibid_progress_' + gameState.difficulty, JSON.stringify(data));
+        }
+    }
+
+    function loadProgress(mode) {
+        const saved = localStorage.getItem('hanoi_pibid_progress_' + mode);
+        if (saved) {
+            const data = JSON.parse(saved);
+            gameState.denom = data.denom;
+            gameState.currentStartNum = data.currentStartNum;
+        } else {
+            gameState.denom = 3;
+            gameState.currentStartNum = 1;
+        }
+    }
+
+    function startNewGame(mode) {
+        gameState.difficulty = mode;
+        if (mode !== 'hard') loadProgress(mode);
+        else { gameState.denom = 3; gameState.currentStartNum = 1; }
+        document.getElementById('startScreen').classList.add('hidden');
+        initRodada();
+    }
+
+    function exitToMenu() {
+        if(confirm("Deseja sair do jogo? Seu progresso será salvo.")) {
+            saveProgress();
+            checkExistingProgress(); 
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+    }
+
+    function getTargetNumerators() {
+        const d = gameState.denom;
+        const s = gameState.currentStartNum;
+        let n1 = s, n2 = s + 1, n3 = s + 2;
+        if (n3 > d && d >= 3) {
+            n3 = d; n2 = d - 1; n1 = d - 2;
+        } else {
+            if (n1 > d) n1 = null;
+            if (n2 > d) n2 = null;
+            if (n3 > d) n3 = null;
+        }
+        return [n1, n2, n3];
+    }
+
+    function initRodada() {
+        const targets = getTargetNumerators();
+        gameState.moves = 0;
+        gameState.rodadaWin = false;
+        
+        document.getElementById('moves').innerText = gameState.moves;
+        document.getElementById('gameModal').style.display = 'none';
+        document.getElementById('lvlTag').innerText = `Fase /${gameState.denom}`;
+        
+        let bag = [];
+        let totalDisks = 0;
+        targets.forEach((num, idx) => {
+            if (num !== null) {
+                totalDisks += num;
+                for(let j=0; j<num; j++) bag.push(idx);
+            }
+        });
+        
+        bag.sort(() => Math.random() - 0.5);
+
+        gameState.moveLimit = Math.floor(totalDisks * (gameState.difficulty === 'hard' ? 1.6 : 2.2));
+        if(gameState.difficulty !== 'easy') {
+            document.getElementById('limitBox').style.display = 'block';
+            document.getElementById('limit').innerText = gameState.moveLimit;
+        } else {
+            document.getElementById('limitBox').style.display = 'none';
+        }
+
+        gameState.towers = [[], [], []];
+        bag.forEach((color, idx) => gameState.towers[idx % 3].push(color));
+        render();
+    }
+
+    function render() {
+        const stage = document.getElementById('stage');
+        stage.innerHTML = '';
+        const targets = getTargetNumerators();
+        const diskHeightPercent = 85 / gameState.denom; 
+
+        for(let i=0; i<3; i++) {
+            const num = targets[i];
+            const active = num !== null;
+            const towerDiv = document.createElement('div');
+            // Identifica a torre para a lógica de soltar
+            towerDiv.className = 'tower-zone';
+            towerDiv.dataset.idx = i;
+            
+            if (!active) towerDiv.style.opacity = 0.2;
+
+            // Renderiza os discos da torre
+            const disksHTML = gameState.towers[i].map((colorIdx, diskIndex) => {
+                const isTopDisk = diskIndex === gameState.towers[i].length - 1;
+                // Apenas o disco do topo recebe os eventos de clique/toque para iniciar o arrasto
+                const dragEvents = (active && isTopDisk && !gameState.rodadaWin) 
+                    ? `onmousedown="startDrag(event, ${i})" ontouchstart="startDrag(event, ${i})"` 
+                    : '';
+                
+                return `<div class="disk" ${dragEvents} style="height:${diskHeightPercent}%; background:${colors[colorIdx]}"></div>`;
+            }).join('');
+
+            towerDiv.innerHTML = `
+                <div class="tower-name" style="color:${active ? colors[i] : '#444'}">${towerLetters[i]}</div>
+                <div class="pole" style="border-color:${active ? colors[i] : '#444'}"></div>
+                <div class="disk-stack">
+                    ${disksHTML}
+                </div>
+                <div class="tower-info">
+                    ${active ? `<div class="fraction-pill" style="color:${colors[i]}; border-color:${colors[i]}">${num}/${gameState.denom}</div>` : ''}
+                </div>
+            `;
+            stage.appendChild(towerDiv);
+        }
+    }
+
+    // --- LÓGICA DE DRAG & DROP ---
+
+    function startDrag(e, towerIdx) {
+        if (gameState.rodadaWin) return;
+        
+        // Pega as coordenadas (Mouse ou Touch)
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        drag.sourceTowerIdx = towerIdx;
+        const sourceDisk = e.target;
+        const rect = sourceDisk.getBoundingClientRect();
+
+        // Calcula onde o usuário clicou no disco para arrastar do ponto certo
+        drag.offsetX = clientX - rect.left;
+        drag.offsetY = clientY - rect.top;
+
+        // Esconde o disco original temporariamente enquanto arrasta o clone
+        sourceDisk.style.opacity = '0';
+
+        // Cria o clone que vai seguir o dedo
+        const colorIdx = gameState.towers[towerIdx][gameState.towers[towerIdx].length - 1];
+        drag.element = document.createElement('div');
+        drag.element.className = 'disk dragging';
+        drag.element.style.background = colors[colorIdx];
+        drag.element.style.width = rect.width + 'px';
+        drag.element.style.height = rect.height + 'px';
+        drag.element.style.left = rect.left + 'px';
+        drag.element.style.top = rect.top + 'px';
+        
+        document.body.appendChild(drag.element);
+
+        if (navigator.vibrate) navigator.vibrate(15); // Feedback de pegou a peça
+
+        // Adiciona listeners para mover e soltar
+        document.addEventListener('mousemove', moveDrag);
+        document.addEventListener('touchmove', moveDrag, {passive: false});
+        document.addEventListener('mouseup', endDrag);
+        document.addEventListener('touchend', endDrag);
+    }
+
+    function moveDrag(e) {
+        if (!drag.element) return;
+        e.preventDefault(); // Evita scroll indesejado
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        // Atualiza a posição da sombra
+        drag.element.style.left = (clientX - drag.offsetX) + 'px';
+        drag.element.style.top = (clientY - drag.offsetY) + 'px';
+    }
+
+    function endDrag(e) {
+        if (!drag.element) return;
+
+        // Pega a última coordenada
+        let clientX, clientY;
+        if (e.changedTouches) {
+            clientX = e.changedTouches[0].clientX;
+            clientY = e.changedTouches[0].clientY;
+        } else {
+            clientX = e.clientX;
+            clientY = e.clientY;
+        }
+
+        // Remove listeners
+        document.removeEventListener('mousemove', moveDrag);
+        document.removeEventListener('touchmove', moveDrag);
+        document.removeEventListener('mouseup', endDrag);
+        document.removeEventListener('touchend', endDrag);
+
+        // Remove o clone flutuante
+        drag.element.remove();
+        drag.element = null;
+
+        // Usa a matemática do navegador para ver o que estava em baixo do dedo
+        const dropTarget = document.elementFromPoint(clientX, clientY);
+        let targetTowerDiv = dropTarget ? dropTarget.closest('.tower-zone') : null;
+        
+        let targetTowerIdx = null;
+        if (targetTowerDiv) {
+            targetTowerIdx = parseInt(targetTowerDiv.dataset.idx);
+        }
+
+        const targets = getTargetNumerators();
+
+        // Se soltou em uma torre diferente da origem e a torre está ativa
+        if (targetTowerIdx !== null && targetTowerIdx !== drag.sourceTowerIdx && targets[targetTowerIdx] !== null) {
+            // Sucesso na jogada! Tira de uma array e coloca na outra
+            const disk = gameState.towers[drag.sourceTowerIdx].pop();
+            gameState.towers[targetTowerIdx].push(disk);
+            
+            gameState.moves++;
+            document.getElementById('moves').innerText = gameState.moves;
+            if (navigator.vibrate) navigator.vibrate(30); // Feedback de soltou a peça
+            
+            if(!checkWin()) checkLose();
+        }
+
+        // Re-renderiza tudo (se errou o lugar, a torre volta ao normal por causa do opacity:0 que será recriado)
+        render(); 
+    }
+
+    // --- FIM DA LÓGICA DE DRAG & DROP ---
+
+    function checkWin() {
+        const targets = getTargetNumerators();
+        const win = gameState.towers.every((stack, i) => {
+            const targetNum = targets[i];
+            if (targetNum === null) return stack.length === 0;
+            return stack.length === targetNum && stack.every(c => c === i);
+        });
+
+        if (win) {
+            gameState.rodadaWin = true;
+            const isFinalRodada = targets.includes(gameState.denom);
+            
+            if (isFinalRodada) {
+                showModal("Fase /"+gameState.denom+" Completa!", "Excelente! O inteiro foi dominado.", "Avançar Fase", nextLevel);
+            } else {
+                showModal("Rodada Completa!", "Frações organizadas!", "Próximas Frações", nextRodada);
+            }
+            if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+            saveProgress(); 
+            return true;
+        }
+        return false;
+    }
+
+    function checkLose() {
+        if (gameState.difficulty !== 'easy' && gameState.moves >= gameState.moveLimit) {
+            if (gameState.difficulty === 'medium') {
+                showModal("LIMITE ATINGIDO", "A rodada será reiniciada.", "Tentar Denovo", initRodada);
+            } else {
+                showModal("FIM DE JOGO", "Voltando ao início.", "Reiniciar", () => { startNewGame('hard'); });
+            }
+        }
+    }
+
+    function nextRodada() {
+        gameState.currentStartNum += 2;
+        initRodada();
+    }
+
+    function nextLevel() {
+        gameState.denom++;
+        gameState.currentStartNum = 1;
+        initRodada();
+    }
+
+    function showModal(title, msg, btnTxt, action) {
+        document.getElementById('modalTitle').innerText = title;
+        document.getElementById('modalTitle').style.color = (title.includes("FIM") || title.includes("LIMITE")) ? "var(--accent)" : "var(--success)";
+        document.getElementById('modalMsg').innerText = msg;
+        const container = document.getElementById('modalActions');
+        container.innerHTML = '';
+        const btn = document.createElement('button');
+        btn.className = 'btn-action';
+        btn.innerText = btnTxt;
+        btn.onclick = () => { action(); document.getElementById('gameModal').style.display = 'none'; };
+        container.appendChild(btn);
+        setTimeout(() => { document.getElementById('gameModal').style.display = 'flex'; }, 400);
+    }
+</script>
+</body>
+</html>
